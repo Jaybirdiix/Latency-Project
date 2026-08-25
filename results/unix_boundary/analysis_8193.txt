@@ -1,0 +1,9 @@
+Transport:    UNIX
+Message size: 8193 B
+Count:        10000
+min:          9.42 us
+p50:          16.88 us
+p90:          20.33 us
+p99:          28.21 us
+p99.9:        42.75 us
+max:          87.62 us
