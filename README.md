@@ -237,45 +237,53 @@ sudo dnctl pipe delete 1 2
 
 ## Repository Structure
 
-latency_project/
-├── Makefile
+```shell
+Latency-Project/
 ├── README.md
+├── Makefile
 ├── requirements.txt
+├── .gitignore
 │
-├── client.c
-├── server.c
-├── socket_io.c
-├── socket_io.h
-├── transport.h
-├── cpu_worker.c
+├── src/
+│   ├── client.c
+│   ├── server.c
+│   ├── socket_io.c
+│   ├── socket_io.h
+│   ├── transport.h
+│   └── cpu_worker.c
 │
-├── analyze.py
-├── analyze_busy_poll.py
-├── analyze_cpu_contention.py
-├── analyze_nodelay.py
-├── plot.py
-├── plottcp.py
+├── scripts/
+│   ├── build_benchmarks.sh
+│   ├── run_benchmarks.sh
+│   ├── start_workers.sh
+│   ├── test_busy_poll.sh
+│   ├── test_cpu_contention.sh
+│   ├── test_interactive.sh
+│   ├── test_noninteractive.sh
+│   ├── test_tcp_nodelay.sh
+│   ├── test_udp.sh
+│   └── test_unix_boundary.sh
 │
-├── run_benchmarks.sh
-├── build_benchmarks.sh
-├── test_udp.sh
-├── test_unix_boundary.sh
-├── test_tcp_nodelay.sh
-├── test_cpu_contention.sh
-├── test_busy_poll.sh
-├── start_workers.sh
+├── analysis/
+│   ├── analyze.py
+│   ├── analyze_busy_poll.py
+│   ├── analyze_cpu_contention.py
+│   ├── analyze_nodelay.py
+│   ├── plot.py
+│   └── plottcp.py
 │
-└── results/
-    ├── tcp/
-    ├── udp/
-    ├── unix/
-    ├── unix_boundary/
-    ├── tcp_nodelay/
-    ├── cpu_contention/
-    ├── busy_poll/
-    ├── images/
-    ├── message_size_results.csv
-    └── tcp_results.csv
+├── results/
+│   ├── images/
+│   ├── tcp/
+│   ├── udp/
+│   ├── unix/
+│   ├── unix_boundary/
+│   ├── tcp_nodelay/
+│   ├── cpu_contention/
+│   └── busy_poll/
+│
+└── build/
+```
 
 - `client.c` / `server.c` — configurable echo benchmark for TCP, UDP,
   and Unix domain sockets
