@@ -17,4 +17,11 @@ int receive_all(
     size_t *syscall_count
 );
 
+int receive_all_busy(
+    int fd,
+    char *buffer,
+    size_t length,
+    size_t *syscall_count
+);
+
 #endif

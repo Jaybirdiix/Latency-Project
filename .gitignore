@@ -1,2 +1,26 @@
 .history/
+
+# Python virtual environment
 .venv/
+venv/
+
+# Python cache
+__pycache__/
+*.py[cod]
+
+# macOS
+.DS_Store
+
+# Compiled binaries
+client
+server
+cpu_worker
+build/
+
+# Raw benchmark data
+results/**/*.txt
+results/**/*.log
+results/**/*.csv
+
+# Generated README export
+README.pdf

@@ -9,6 +9,7 @@
 #include "socket_io.h"
 #include <sys/un.h>
 #include <stdlib.h>
+#include <netinet/tcp.h> // for nodelay disable / enable
 
 #define PORT 8080
 #define WARMUP 1000
@@ -27,8 +28,12 @@ uint64_t current_time(void)
 
 int main(int argc, char *argv[])
 {
-    if (argc != 2) {
-        fprintf(stderr, "Usage: %s <message_size>\n", argv[0]);
+    if (argc < 2 || argc > 5) {
+        fprintf(
+            stderr,
+            "Usage: %s <message_size> [--nodelay] [--split-write] [--busy-poll]\n",
+            argv[0]
+        );
         return 1;
     }
 
@@ -38,6 +43,31 @@ int main(int argc, char *argv[])
         fprintf(stderr, "Invalid message size\n");
         return 1;
     }
+
+    int nodelay = 0;
+    int split_write = 0;
+    int busy_poll = 0;
+
+    for (int i = 2; i < argc; i++) {
+
+        if (strcmp(argv[i], "--nodelay") == 0) {
+            nodelay = 1;
+
+        } else if (strcmp(argv[i], "--split-write") == 0) {
+            split_write = 1;
+
+        } else if (strcmp(argv[i], "--busy-poll") == 0) {
+            busy_poll = 1;
+
+        } else {
+            fprintf(stderr, "Unknown option: %s\n", argv[i]);
+            return 1;
+        }
+    }
+
+
+    // end parsing
+
 
     // 1. socket()
     int client_filedescriptor;
@@ -91,6 +121,18 @@ int main(int argc, char *argv[])
             return 1;
         }
 
+        if (setsockopt(
+            client_filedescriptor,
+            IPPROTO_TCP, // ??
+            TCP_NODELAY, // disables it
+            &nodelay,
+            sizeof(nodelay)
+        ) == -1) {
+            perror("setsockopt TCP_NODELAY");
+            close(client_filedescriptor);
+            return 1;
+        }
+
     } else if (TRANSPORT == TRANSPORT_UDP) {
         struct sockaddr_in address; // like tcp loopbakc
 
@@ -122,6 +164,13 @@ int main(int argc, char *argv[])
             return 1;
         }
     }
+
+    fprintf(
+        stderr,
+        "Running %d warmup + %d measured requests\n",
+        WARMUP,
+        NUM_REQUESTS
+    );
 
 
     
@@ -194,26 +243,75 @@ int main(int argc, char *argv[])
 
         } else {
 
-            if (send_all(
-                    client_filedescriptor,
-                    buffer,
-                    message_size,
-                    &send_calls
-                ) == -1) {
+            if (TRANSPORT == TRANSPORT_TCP && split_write) {
+                size_t first_send_calls = 0;
+                size_t second_send_calls = 0;
 
-                perror("send failed");
-                free(buffer);
-                close(client_filedescriptor);
-                return 1;
+                if (send_all(
+                        client_filedescriptor,
+                        buffer,
+                        1,
+                        &first_send_calls
+                    ) == -1) {
+                    // error
+                    perror("first send failed");
+                    free(buffer);
+                    close(client_filedescriptor);
+                    return 1;
+                }
+
+                if (send_all(
+                        client_filedescriptor,
+                        buffer + 1,
+                        message_size - 1,
+                        &second_send_calls
+                    ) == -1) {
+                    // error
+                    perror("second send failed");
+                    free(buffer);
+                    close(client_filedescriptor);
+                    return 1;
+                }
+
+                send_calls =
+                    first_send_calls +
+                    second_send_calls;
+            } else {
+
+                if (send_all(
+                        client_filedescriptor,
+                        buffer,
+                        message_size,
+                        &send_calls
+                    ) == -1) {
+
+                    perror("send failed");
+                    free(buffer);
+                    close(client_filedescriptor);
+                    return 1;
+                }
+
             }
 
-            int result =
-                receive_all(
-                    client_filedescriptor,
-                    buffer,
-                    message_size,
-                    &recv_calls
-                );
+            int result;
+
+            if (busy_poll) {
+                result =
+                    receive_all_busy(
+                        client_filedescriptor,
+                        buffer,
+                        message_size,
+                        &recv_calls
+                    );
+            } else {
+                result =
+                    receive_all(
+                        client_filedescriptor,
+                        buffer,
+                        message_size,
+                        &recv_calls
+                    );
+            }
 
             if (result != 0) {
                 fprintf(stderr, "receive failed\n");

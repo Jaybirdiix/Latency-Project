@@ -15,14 +15,20 @@
 #include "transport.h"
 #include <stdlib.h>
 
+#include <netinet/tcp.h> // for NODELAY
+
 #define PORT 8080 // why 8080? 
 #define WARMUP 1000
 
 
 int main(int argc, char *argv[])
 {
-    if (argc != 2) {
-        fprintf(stderr, "Usage: %s <message_size>\n", argv[0]);
+    if (argc < 2 || argc > 4) {
+        fprintf(
+            stderr,
+            "Usage: %s <message_size> [--nodelay] [--busy-poll]\n",
+            argv[0]
+        );
         return 1;
     }
 
@@ -31,7 +37,25 @@ int main(int argc, char *argv[])
     if (message_size == 0) {
         fprintf(stderr, "Invalid message size\n");
         return 1;
-    } 
+    }
+
+    int nodelay = 0;
+    int busy_poll = 0;
+
+    for (int i = 2; i < argc; i++) {
+
+        if (strcmp(argv[i], "--nodelay") == 0) {
+            nodelay = 1;
+
+        } else if (strcmp(argv[i], "--busy-poll") == 0) {
+            busy_poll = 1;
+
+        } else {
+            fprintf(stderr, "Unknown option: %s\n", argv[i]);
+            return 1;
+        }
+    }
+
     // 1. socket()
     int server_filedescriptor;
     
@@ -93,6 +117,21 @@ int main(int argc, char *argv[])
 
         if (server_filedescriptor == -1) {
             perror("socket");
+            return 1;
+        }
+
+        int reuse = 1;
+
+        if (setsockopt(
+                server_filedescriptor,
+                SOL_SOCKET,
+                SO_REUSEADDR,
+                &reuse,
+                sizeof(reuse)
+            ) == -1) {
+
+            perror("setsockopt SO_REUSEADDR");
+            close(server_filedescriptor);
             return 1;
         }
 
@@ -229,18 +268,46 @@ int main(int argc, char *argv[])
             return 1;
         }
 
+        if (TRANSPORT == TRANSPORT_TCP) {
+
+            if (setsockopt(
+                    client_filedescriptor,
+                    IPPROTO_TCP,
+                    TCP_NODELAY,
+                    &nodelay,
+                    sizeof(nodelay)
+                ) == -1) {
+
+                perror("setsockopt TCP_NODELAY");
+                close(client_filedescriptor);
+                return 1;
+            }
+        }
+
         while (1) {
 
             size_t recv_calls = 0;
             size_t send_calls = 0;
 
-            int result =
-                receive_all(
-                    client_filedescriptor,
-                    buffer,
-                    message_size,
-                    &recv_calls
-                );
+            int result;
+
+            if (busy_poll) {
+                result =
+                    receive_all_busy(
+                        client_filedescriptor,
+                        buffer,
+                        message_size,
+                        &recv_calls
+                    );
+            } else {
+                result =
+                    receive_all(
+                        client_filedescriptor,
+                        buffer,
+                        message_size,
+                        &recv_calls
+                    );
+            }
 
             if (result == -1) {
                 perror("recv");

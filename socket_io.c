@@ -77,3 +77,55 @@ int receive_all(
 
     return 0;
 }
+
+#include <errno.h>
+
+int receive_all_busy(
+    int fd,
+    char *buffer,
+    size_t length,
+    size_t *syscall_count
+)
+{
+    size_t total_received = 0;
+    size_t calls = 0;
+
+    while (total_received < length) {
+
+        ssize_t bytes_received = recv(
+            fd,
+            buffer + total_received,
+            length - total_received,
+            MSG_DONTWAIT
+        );
+
+        calls++;
+
+        if (bytes_received > 0) {
+            total_received += (size_t)bytes_received;
+            continue;
+        }
+
+        if (bytes_received == 0) {
+            return 1;
+        }
+
+        if (errno == EAGAIN || errno == EWOULDBLOCK) {
+            // Nothing available yet.
+            // Do not sleep — immediately try again.
+            continue;
+        }
+
+        if (errno == EINTR) {
+            continue;
+        }
+
+        return -1;
+    }
+
+    if (syscall_count != NULL) {
+        *syscall_count = calls;
+    }
+
+    return 0;
+}
