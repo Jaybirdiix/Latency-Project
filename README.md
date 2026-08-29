@@ -4,8 +4,6 @@ Goal: to take my simple C echo server and see how low I can get the latency! I b
 
 The benchmark measures round-trip latency across TCP, UDP, and Unix domain sockets while varying message size, TCP write behavior, network RTT, CPU contention, and blocking strategy.
 
-NEXT STEPS - TWO LAPTOPS
-
 ---
 
 
@@ -37,7 +35,7 @@ NEXT STEPS - TWO LAPTOPS
 ---
 ## 1. Transport and Message Size
 
-I began by comparing the roud-trip latency times across three local transports:
+I began by comparing the round-trip latency times across three local transports:
 - TCP over loopback
 - UDP over loopback
 - Unix domain sockets
@@ -59,7 +57,7 @@ TCP and UDP were nearly flat in the first 8KiB, implying that message size was l
 
 ### Unix Domain Sockets and 8+ KiB Messages
 
-I noticed immediatley that the latency for Unix Domain Sockets spiked around 8KiB message sizes. I narrowed down exactly where the spike occured, and was interested to learn it fell exactly on the 8KiB boundary. Realizing the packet might have been split due to message size, I suspected multiple syscalls might be at fault. I added logging of syscalls to test this theory.
+I noticed immediately that the latency for Unix Domain Sockets spiked around 8KiB message sizes. I narrowed down exactly where the spike occurred, and was interested to learn it fell exactly on the 8KiB boundary. Realizing the packet might have been split due to message size, I suspected multiple syscalls might be at fault. I added logging of syscalls to test this theory.
 
 | size | p50 | recv() calls |
 |---|---|---|
@@ -107,7 +105,7 @@ Unfortunately, I found `TCP_NODELAY` had almost no effect.
 | Split writes, Nagle         |  ~18.11 µs |
 | Split writes, `TCP_NODELAY` |  ~17.67 µs |
 
-Although I was initially dissapointed, I realized ACKs returned within microseconds on loopback, so there wasn't much of an opportunity for Nagle's algorithm to slow things down. After realizing this limitation, I introduced a ~20 ms RTT. I also split requests into two writes to see if Nagle's algorithm would wait and group them together. The results were quiite profound - median latency increased from ~21 ms to ~42 ms! `TCP_NODELAY` eliminated this second RTT entirely.
+Although I was initially disapointed, I realized ACKs returned within microseconds on loopback, so there wasn't much of an opportunity for Nagle's algorithm to slow things down. After realizing this limitation, I introduced a ~20 ms RTT. I also split requests into two writes to see if Nagle's algorithm would wait and group them together. The results were quite profound - median latency increased from ~21 ms to ~42 ms! `TCP_NODELAY` eliminated this second RTT entirely.
 
 TCP write-pattern / TCP_NODELAY comparison
 
@@ -128,7 +126,7 @@ This test taught me that disabling Nagle's algorithm does not immediately transl
 
 Next I decided to test how CPU contention affected TCP loopback by running varying numbers of busy workers at the same time as the standard TCP TCP loopback tests.
 
-I found that the median RRT was actually pretty consistent. However, tail latency climbed very quickly!
+I found that the median RTT was actually pretty consistent. However, tail latency climbed very quickly!
 
 ![Image](results/images/cpu_contention_tail.png)
 
@@ -169,20 +167,6 @@ Blocking vs Busy Polling summary
 
 ---
 
-## Cross-Machine Networking
-
-When I started this project, I wanted to learn about latency without needing to account for the messy unpredictability of the networks between two devices. Now that I've learned about some of the variables that affect latency in a controlled environment, I wanted to expand it further! For this next part I set up an old laptop and repeated some of my previous experiments.
-
-- Loopback UDP, TCP, Unix-domain, vs LAN UDP, LAN TCP
-- local kernel overhead vs physical network RTT
-- wi-fi variability
-- TCP_NODELAY behavior across an actual network
-- p50 vs tail latency on a real connection
-
-Results will be added here !
-
----
-
 ## Benchmark Methodology
 
 Although I began with my results, it took a little bit to set up an environment where my testing could be trusted! 
@@ -191,7 +175,7 @@ Although I began with my results, it took a little bit to set up an environment 
 
 ![Image](results/images/start_spike.png)
 
-I realized almost immediately that my test runs would spike in latency before leveling out. I realized that this was due to complusory cache misses, so I added 1,000 warmup runs before the 10,000 I ran for each test.
+I realized almost immediately that my test runs would spike in latency before leveling out. I realized that this was due to compulsory cache misses, so I added 1,000 warmup runs before the 10,000 I ran for each test.
 
 ### Printing Inside the Timed Loop
 
@@ -211,7 +195,7 @@ There are a lot of exciting components that determine how quickly data moves thr
 
 Here are some of my takeaways from this project:
 - A warm up period before measurements is important to avoid the effects of a cold cache
-- Unix Domain Sockets (inter-process communication) are *much* faster for small local messages in comparison with TCP. It's p50 was roughly 6 µs in comparison with TCP's 15 µs!
+- Unix Domain Sockets (inter-process communication) are *much* faster for small local messages in comparison with TCP. Its p50 was roughly 6 µs in comparison with TCP's 15 µs!
 - UDP was *not* significantly faster than TCP for these small loopback requests.
 - Set buffer sizes can have dramatic effects on latency. It's important to know which ones exist and where those boundaries lie! (8KiB Unix-socket boundary nearly tripled the median RTT).
 - `TCP_NODELAY` depends a lot on application behavior and the network the application sends/receives across.
