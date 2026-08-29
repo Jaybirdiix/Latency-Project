@@ -191,7 +191,7 @@ Instead of printing after each timed event, I added each time to an array that w
 
 ## What I learned
 
-There are a lot of exciting components that determine how quickly data moves through networks !! Also, median latency is usually only one piece of the puzzle. Often decreasing the tail latency significantly felt like a much greater achievement.
+There are a lot of exciting components that determine how quickly data moves through networks! Also, median latency is usually only one piece of the puzzle. Often decreasing the tail latency significantly felt like a much greater achievement.
 
 Here are some of my takeaways from this project:
 - A warm up period before measurements is important to avoid the effects of a cold cache
